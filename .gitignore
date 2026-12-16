@@ -1,0 +1,29 @@
+# Dependencies and virtual environments
+node_modules
+.venv
+venv
+__pycache__/
+*.pyc
+
+# Secrets and local settings
+.env
+.env.*
+
+# Build output and logs
+build/
+*.log
+thesis_rag/agent/run_log.jsonl
+
+# Data stays on this computer, never on GitHub: sensor readings, results made
+# from them, and the thesis text.
+/data/
+/results/
+/thesis_rag/storage/
+*.csv
+*.pdf
+
+# OS, editor and assistant folders
+.DS_Store
+.vscode/
+.idea/
+.claude/

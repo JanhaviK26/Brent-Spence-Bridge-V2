@@ -1,0 +1,51 @@
+# On every push and pull request: run the tests, then build the site and the
+# Docker stack and check that it answers. It does not deploy anything.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9" # same as Dockerfile.backend
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install
+        run: pip install -r backend/requirements.txt pytest
+        env:
+          PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu # smaller, no GPU files
+      - name: Test
+        run: python -m pytest tests -q
+
+  release-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Build the site
+        run: npm ci && npm run build
+      - name: Build and start Docker
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Check the running site
+        run: |
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3001/ | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:3001/api/health
+          curl -fsS http://127.0.0.1:3001/api/site-config | grep -q false
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/analysis-files)" = 404
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail 60

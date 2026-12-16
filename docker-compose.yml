@@ -1,0 +1,44 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: brent-spence-backend:latest
+    container_name: brent-backend
+    working_dir: /app
+    command: ["python", "backend/app.py"]
+    environment:
+      - FLASK_ENV=production
+      - PYTHONPATH=/app/backend
+      - DATA_DIR=/app/data
+      # INTERNAL_PAGES is left unset on purpose: the public site must not show
+      # or serve Data Analysis and Bridgebot.
+    # Localhost only: nginx reaches Flask as backend:5001; this binding is for
+    # `npm start` on the same machine.
+    ports:
+      - "127.0.0.1:5001:5001"
+    restart: unless-stopped
+    # Read-only: the Data Analysis API only reads the CSVs and its own code.
+    volumes:
+      - ./data:/app/data:ro
+      - ./backend:/app/backend:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=10)\""]
+      interval: 15s
+      timeout: 15s
+      retries: 8
+      start_period: 120s
+
+  nginx:
+    image: nginx:alpine
+    container_name: brent-nginx
+    # Localhost only: Apache on this host proxies the public site to :3001.
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./build:/usr/share/nginx/html:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
